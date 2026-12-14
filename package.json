@@ -48,6 +48,7 @@
   "resolutions": {
     "linkify-it": "^5.0.2",
     "markdown-it": "^14.3.3",
+    "npm": "^12.2.3",
     "tar": "^8.0.2"
   }
 }
