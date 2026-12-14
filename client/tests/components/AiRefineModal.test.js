@@ -18,6 +18,11 @@ jest.mock('redux', () => ({
   bindActionCreators: (actions) => actions,
 }), { virtual: true });
 
+jest.mock('../../src/components/reloadPage', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 jest.mock('react-redux', () => ({
   connect: () => (Component) => Component,
 }), { virtual: true });
@@ -46,6 +51,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AiRefineModal } from '../../src/components/AiRefineModal';
 import { PENDING_REFINE_TOAST_KEY } from '../../src/toasts/refinePendingToast';
+import reloadPage from '../../src/components/reloadPage';
 
 /**
  * Builds the modal props fixture with toast spies and optional overrides.
@@ -71,6 +77,7 @@ const createProps = (overrides = {}) => ({
 
 afterEach(() => {
   delete global.fetch;
+  reloadPage.mockClear();
   window.sessionStorage.clear();
 });
 
@@ -153,17 +160,6 @@ test('disables check and apply while the edit form is dirty', async () => {
 });
 
 test('checks content, renders per-suggestion review cards, and applies selected suggestions', async () => {
-  const reload = jest.fn();
-  const originalLocation = window.location;
-
-  Object.defineProperty(window, 'location', {
-    configurable: true,
-    value: {
-      ...originalLocation,
-      reload,
-    },
-  });
-
   global.fetch = jest.fn()
     .mockResolvedValueOnce({
       ok: true,
@@ -215,87 +211,80 @@ test('checks content, renders per-suggestion review cards, and applies selected 
 
   const props = createProps();
 
-  try {
-    const { container } = render(<AiRefineModal {...props} />);
+  const { container } = render(<AiRefineModal {...props} />);
 
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Refine' }).disabled).toBe(false));
-    expect(screen.getByRole('button', { name: 'Refine' }).getAttribute('color')).toBe('info');
-    expect(screen.queryByRole('button', { name: 'Apply changes' })).toBeNull();
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refine' }).disabled).toBe(false));
+  expect(screen.getByRole('button', { name: 'Refine' }).getAttribute('color')).toBe('info');
+  expect(screen.queryByRole('button', { name: 'Apply changes' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refine' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refine' }));
 
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText('Content block #12 - Content')).not.toBeNull());
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByText('Content block #12 - Content')).not.toBeNull());
 
-    expect(props.onResultChange).toHaveBeenCalledWith({
-      rating: 'Strong',
-      ratingLabel: '',
-      reasoningSummary: 'Closer to the brief.',
-      suggestions: [{
-        targetKey: 'element:12:html',
-        targetType: 'element_html',
-        targetId: 12,
-        fieldName: 'HTML',
-        fieldLabel: 'HTML',
-        sourceContent: 'Current paragraph',
-        suggestedContent: '<p>Updated paragraph</p>',
-        targetTitle: 'Content',
-        contentFormat: 'html',
-        diffHtml: '<del>Current paragraph</del><ins><p>Updated paragraph</p></ins>',
-      }],
-    }, 'draft-hash-1');
-    expect(screen.queryByText('Content block #12 - Content')).not.toBeNull();
-    expect(container.querySelectorAll('.ai-refine-modal__suggestion-diff')).toHaveLength(1);
-    expect(container.querySelector('.ai-refine-modal__suggestion-diff del')?.textContent).toContain('Current paragraph');
-    expect(container.querySelector('.ai-refine-modal__suggestion-diff ins')?.textContent).toContain('Updated paragraph');
-    expect(screen.queryByText('Refine rating')).toBeNull();
-    expect(screen.queryByText('Reasoning summary')).toBeNull();
-    expect(container.querySelector('textarea.ai-refine-modal__reasoning')).toBeNull();
-    expect(container.querySelector('.ai-refine-modal__reasoning')?.tagName).toBe('P');
-    expect(screen.queryByText('Closer to the brief.')).not.toBeNull();
-    expect(screen.queryByText('Current draft content')).toBeNull();
-    expect(screen.queryByText('Suggested draft content')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Apply changes' }).getAttribute('color')).toBe('info');
-    expect(container.querySelectorAll('.ai-refine-modal__actions button')).toHaveLength(1);
-    expect(container.querySelector('.ai-refine-modal__footer-actions button')?.textContent).toBe('Apply changes');
+  expect(props.onResultChange).toHaveBeenCalledWith({
+    rating: 'Strong',
+    ratingLabel: '',
+    reasoningSummary: 'Closer to the brief.',
+    suggestions: [{
+      targetKey: 'element:12:html',
+      targetType: 'element_html',
+      targetId: 12,
+      fieldName: 'HTML',
+      fieldLabel: 'HTML',
+      sourceContent: 'Current paragraph',
+      suggestedContent: '<p>Updated paragraph</p>',
+      targetTitle: 'Content',
+      contentFormat: 'html',
+      diffHtml: '<del>Current paragraph</del><ins><p>Updated paragraph</p></ins>',
+    }],
+  }, 'draft-hash-1');
+  expect(screen.queryByText('Content block #12 - Content')).not.toBeNull();
+  expect(container.querySelectorAll('.ai-refine-modal__suggestion-diff')).toHaveLength(1);
+  expect(container.querySelector('.ai-refine-modal__suggestion-diff del')?.textContent).toContain('Current paragraph');
+  expect(container.querySelector('.ai-refine-modal__suggestion-diff ins')?.textContent).toContain('Updated paragraph');
+  expect(screen.queryByText('Refine rating')).toBeNull();
+  expect(screen.queryByText('Reasoning summary')).toBeNull();
+  expect(container.querySelector('textarea.ai-refine-modal__reasoning')).toBeNull();
+  expect(container.querySelector('.ai-refine-modal__reasoning')?.tagName).toBe('P');
+  expect(screen.queryByText('Closer to the brief.')).not.toBeNull();
+  expect(screen.queryByText('Current draft content')).toBeNull();
+  expect(screen.queryByText('Suggested draft content')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Apply changes' }).getAttribute('color')).toBe('info');
+  expect(container.querySelectorAll('.ai-refine-modal__actions button')).toHaveLength(1);
+  expect(container.querySelector('.ai-refine-modal__footer-actions button')?.textContent).toBe('Apply changes');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
 
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
 
-    expect(global.fetch).toHaveBeenNthCalledWith(2, '/schema-check-url', expect.objectContaining({
-      method: 'POST',
-    }));
-    expect(global.fetch).toHaveBeenNthCalledWith(3, '/schema-apply-url', expect.objectContaining({
-      method: 'POST',
-    }));
-    expect(JSON.parse(global.fetch.mock.calls[2][1].body)).toEqual({
-      suggestions: [{
-        apply: true,
-        targetKey: 'element:12:html',
-        targetType: 'element_html',
-        targetId: 12,
-        fieldName: 'HTML',
-        fieldLabel: 'HTML',
-        sourceContent: 'Current paragraph',
-        suggestedContent: '<p>Updated paragraph</p>',
-        targetTitle: 'Content',
-        contentFormat: 'html',
-      }],
-    });
-    expect(props.actions.toasts.success).not.toHaveBeenCalledWith('Refine suggestions applied to draft content');
-    expect(JSON.parse(window.sessionStorage.getItem(PENDING_REFINE_TOAST_KEY))).toEqual({
-      type: 'success',
-      message: 'Refine suggestions applied to draft content',
-    });
-    expect(reload).toHaveBeenCalledTimes(1);
-  } finally {
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: originalLocation,
-    });
-  }
+  expect(global.fetch).toHaveBeenNthCalledWith(2, '/schema-check-url', expect.objectContaining({
+    method: 'POST',
+  }));
+  expect(global.fetch).toHaveBeenNthCalledWith(3, '/schema-apply-url', expect.objectContaining({
+    method: 'POST',
+  }));
+  expect(JSON.parse(global.fetch.mock.calls[2][1].body)).toEqual({
+    suggestions: [{
+      apply: true,
+      targetKey: 'element:12:html',
+      targetType: 'element_html',
+      targetId: 12,
+      fieldName: 'HTML',
+      fieldLabel: 'HTML',
+      sourceContent: 'Current paragraph',
+      suggestedContent: '<p>Updated paragraph</p>',
+      targetTitle: 'Content',
+      contentFormat: 'html',
+    }],
+  });
+  expect(props.actions.toasts.success).not.toHaveBeenCalledWith('Refine suggestions applied to draft content');
+  expect(JSON.parse(window.sessionStorage.getItem(PENDING_REFINE_TOAST_KEY))).toEqual({
+    type: 'success',
+    message: 'Refine suggestions applied to draft content',
+  });
+  expect(reloadPage).toHaveBeenCalledTimes(1);
 });
 
 test('renders a single diff row for each suggestion', async () => {
@@ -562,17 +551,6 @@ test('clears stale cached results when the saved draft hash has changed', async 
 });
 
 test('shows a warning toast for partial apply responses that do not reload the cms', async () => {
-  const reload = jest.fn();
-  const originalLocation = window.location;
-
-  Object.defineProperty(window, 'location', {
-    configurable: true,
-    value: {
-      ...originalLocation,
-      reload,
-    },
-  });
-
   global.fetch = jest.fn()
     .mockResolvedValueOnce({
       ok: true,
@@ -622,28 +600,21 @@ test('shows a warning toast for partial apply responses that do not reload the c
 
   const props = createProps();
 
-  try {
-    render(<AiRefineModal {...props} />);
+  render(<AiRefineModal {...props} />);
 
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Refine' }).disabled).toBe(false));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refine' }).disabled).toBe(false));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refine' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refine' }));
 
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Apply changes' }).disabled).toBe(false));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Apply changes' }).disabled).toBe(false));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
 
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
 
-    expect(props.actions.toasts.warning).toHaveBeenCalledWith('Some suggestions could not be applied');
-    expect(window.sessionStorage.getItem(PENDING_REFINE_TOAST_KEY)).toBeNull();
-    expect(reload).not.toHaveBeenCalled();
-  } finally {
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: originalLocation,
-    });
-  }
+  expect(props.actions.toasts.warning).toHaveBeenCalledWith('Some suggestions could not be applied');
+  expect(window.sessionStorage.getItem(PENDING_REFINE_TOAST_KEY)).toBeNull();
+  expect(reloadPage).not.toHaveBeenCalled();
 });

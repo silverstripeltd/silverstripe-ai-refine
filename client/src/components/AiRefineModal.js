@@ -11,6 +11,7 @@ import {
   Spinner,
 } from 'reactstrap';
 import * as toastsActions from 'state/toasts/ToastsActions';
+import reloadPage from './reloadPage';
 import {
   buildApplyRequestBody,
   buildApplyUrl,
@@ -73,7 +74,7 @@ const reloadWithPendingToast = (toasts, toast) => {
   }
 
   try {
-    window.location.reload();
+    reloadPage();
   } catch (error) {
     if (storedToast) {
       clearPendingRefineToast();
